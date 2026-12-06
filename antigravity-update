@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 #
-# antigravity-update — actualiza (y opcionalmente instala) Antigravity Desktop,
-# Antigravity IDE y la CLI agy.
+# antigravity-update — update (and optionally install) Antigravity Desktop,
+# Antigravity IDE, and the agy CLI.
 #
-# - Si un componente falta, avisa y pregunta si quieres instalarlo.
-# - Si está instalado, lo actualiza desde su canal oficial.
-# - Nunca degrada una versión instalada más nueva que la publicada.
-# - No deja archivos temporales ni descargas sueltas.
+# - If a component is missing, warn and ask whether to install it.
+# - If it is installed, update it from its official channel.
+# - Never downgrade an installed version newer than the published one.
+# - Leave no temporary files or stray downloads.
 
 set -Eeuo pipefail
 shopt -s nullglob dotglob
@@ -53,33 +53,33 @@ fi
 
 usage() {
   cat <<'EOF'
-Uso: antigravity-update [opciones]
+Usage: antigravity-update [options]
 
-Actualiza Antigravity Desktop, Antigravity IDE y la CLI agy. Si alguno no está
-instalado, avisa y te deja elegir si quieres instalarlo.
+Update Antigravity Desktop, Antigravity IDE, and the agy CLI. If a component
+is missing, warn and let you choose whether to install it.
 
-Opciones:
-  -c, --check            Solo comprueba (sale con 10 si hay algo que hacer)
-  -i, --install-missing  Instala los componentes que falten, sin preguntar
-      --skip-missing     Omite los componentes que falten, sin preguntar
-  -y, --yes              No pide confirmación (tampoco al cerrar las apps)
-  -f, --force            Reinstala las apps y fuerza la comprobación de agy
-      --clean            Borra los respaldos de Antigravity y del IDE al terminar
-  -h, --help             Muestra esta ayuda
+Options:
+  -c, --check            Check only (exit 10 if there is work to do)
+  -i, --install-missing  Install missing components without asking
+      --skip-missing     Skip missing components without asking
+  -y, --yes              Do not ask for confirmation (including app shutdown)
+  -f, --force            Reinstall the apps and force the agy check
+      --clean            Remove Antigravity and IDE backups when done
+  -h, --help             Show this help
 
-Con --yes, los componentes ausentes se omiten salvo que uses --install-missing.
-Por defecto se conserva un único respaldo de cada app en /opt/*.bak.
-Los temporales se eliminan siempre.
+With --yes, missing components are skipped unless --install-missing is used.
+By default, one backup of each app is kept under /opt/*.bak.
+Temporary files are always removed.
 EOF
 }
 
 log()  { printf '[antigravity] %s\n' "$*" >&2; }
-warn() { printf '[antigravity] AVISO: %s\n' "$*" >&2; }
+warn() { printf '[antigravity] WARNING: %s\n' "$*" >&2; }
 die()  { printf '[antigravity] ERROR: %s\n' "$*" >&2; exit 1; }
 
-# --- Lectura de versiones ----------------------------------------------------
+# --- Version reading ---------------------------------------------------------
 
-# Lee la versión desde el package.json embebido en app.asar.
+# Read the version from package.json embedded in app.asar.
 asar_version() {
   python3 - "$1" <<'PY'
 import json
@@ -98,7 +98,7 @@ print(pkg["version"])
 PY
 }
 
-# Extrae un archivo concreto de un app.asar.
+# Extract a specific file from an app.asar.
 asar_extract() {
   python3 - "$1" "$2" "$3" <<'PY'
 import json
@@ -120,7 +120,7 @@ with open(out, "wb") as f:
 PY
 }
 
-# Lee ideVersion desde resources/app/product.json.
+# Read ideVersion from resources/app/product.json.
 ide_version() {
   jq -r '.ideVersion // empty' "$1" 2>/dev/null
 }
@@ -129,9 +129,9 @@ is_newer() {
   [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n1)" = "$1" ]
 }
 
-# --- Feeds oficiales ---------------------------------------------------------
+# --- Official feeds ----------------------------------------------------------
 
-# Última versión estable de Antigravity Desktop: "version execution_id".
+# Latest stable Antigravity Desktop version: "version execution_id".
 fetch_app_release() {
   local releases latest="" exec_id=""
   releases=$(curl -fsSL --retry 3 --connect-timeout 15 --max-time 30 "$APP_UPDATER_URL/releases") \
@@ -144,7 +144,7 @@ fetch_app_release() {
   printf '%s %s\n' "$latest" "$exec_id"
 }
 
-# Última versión estable de la CLI agy.
+# Latest stable agy CLI version.
 fetch_cli_latest() {
   local json
   json=$(curl -fsSL --retry 2 --connect-timeout 10 --max-time 20 "$CLI_UPDATER_URL/releases" 2>/dev/null) \
@@ -153,8 +153,8 @@ fetch_cli_latest() {
     | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$'
 }
 
-# Última versión estable del IDE según su canal de actualización (el mismo que
-# usan la app y la web). El HTML de la página es solo un fallback estático.
+# Latest stable IDE version from its update channel (the same one used by the
+# app and the website). The page HTML is only a static fallback.
 fetch_ide_release() {
   local json latest="" exec_id="" url=""
   json=$(curl -fsSL --retry 3 --connect-timeout 15 --max-time 30 "$IDE_UPDATER_URL/releases") \
@@ -168,7 +168,7 @@ fetch_ide_release() {
   printf '%s %s %s\n' "$latest" "$exec_id" "$url"
 }
 
-# --- Propietario y CLI -------------------------------------------------------
+# --- Owner and CLI -----------------------------------------------------------
 
 setup_owner() {
   if [ "$(id -u)" -eq 0 ]; then
@@ -229,7 +229,7 @@ run_cli_installer() {
   fi
 }
 
-# --- Procesos ----------------------------------------------------------------
+# --- Processes ----------------------------------------------------------------
 
 running_pids_for() {
   local exe=$1 link pid target
@@ -251,20 +251,20 @@ stop_component() {
   [ -n "$pids" ] || return 0
 
   if (( ! ASSUME_YES )); then
-    [ -t 0 ] || die "$name está abierto y no hay terminal interactiva. Ciérralo o usa --yes."
-    printf '\n%s%s está abierto.%s\n' "$C_YELLOW" "$name" "$C_RESET" >&2
-    printf 'Si tienes un agente o una tarea en curso, se interrumpirá.\n' >&2
-    read -r -p "¿Cerrar $name para continuar? [s/N] " answer
-    [[ $answer =~ ^([sSyY]|[sS][iI]|[yY][eE][sS])$ ]] \
-      || { log "Cancelado: $name sigue abierto y la instalación no se modificó."; exit 1; }
+    [ -t 0 ] || die "$name is open and there is no interactive terminal. Close it or use --yes."
+    printf '\n%s%s is open.%s\n' "$C_YELLOW" "$name" "$C_RESET" >&2
+    printf 'If an agent or task is running, it will be interrupted.\n' >&2
+    read -r -p "Close $name to continue? [y/N] " answer
+    [[ $answer =~ ^([yY]|[yY][eE][sS])$ ]] \
+      || { log "Cancelled: $name is still open and nothing was changed."; exit 1; }
   else
-    log "$name está abierto; se cierra por --yes."
+    log "$name is open; closing it because of --yes."
   fi
 
   pids=$("$pidfn" || true)
   [ -n "$pids" ] || return 0
 
-  log "Cerrando $name..."
+  log "Closing $name..."
   # shellcheck disable=SC2086
   kill -TERM $pids 2>/dev/null || true
   for _ in {1..15}; do
@@ -272,15 +272,15 @@ stop_component() {
     sleep 1
   done
   if [ -n "$("$pidfn")" ]; then
-    warn "No se cerró en 15 s; forzando."
+    warn "It did not close within 15 s; forcing."
     # shellcheck disable=SC2046
     kill -KILL $("$pidfn") 2>/dev/null || true
     sleep 1
   fi
-  [ -z "$("$pidfn")" ] || die "$name sigue en ejecución. Ciérralo y reintenta."
+  [ -z "$("$pidfn")" ] || die "$name is still running. Close it and try again."
 }
 
-# --- Lanzadores e iconos -----------------------------------------------------
+# --- Launchers and icons -----------------------------------------------------
 
 ensure_owner_dirs() {
   local dir
@@ -290,9 +290,9 @@ ensure_owner_dirs() {
     fi
     if [ "$(id -u)" -eq 0 ]; then
       install -d -o "$OWNER" -g "$OWNER_GROUP" -m 755 "$dir" \
-        || warn "No se pudo crear $dir"
+        || warn "Could not create $dir"
     else
-      mkdir -p "$dir" || warn "No se pudo crear $dir"
+      mkdir -p "$dir" || warn "Could not create $dir"
     fi
   done
 }
@@ -320,7 +320,7 @@ ensure_desktop_file() {
     fi
   } > "$file" || {
     rm -f -- "$file"
-    warn "No se pudo crear el lanzador $file"
+    warn "Could not create launcher $file"
     return 0
   }
 
@@ -342,7 +342,7 @@ ensure_hub_launcher() {
       fi
     else
       rm -f -- "$tmp"
-      warn "No se pudo extraer el icono de Antigravity."
+      warn "Could not extract the Antigravity icon."
     fi
   fi
 
@@ -363,7 +363,7 @@ ensure_ide_launcher() {
         chown "$OWNER:$OWNER_GROUP" "$icon" 2>/dev/null || true
       fi
     else
-      warn "No se pudo copiar el icono del IDE."
+      warn "Could not copy the IDE icon."
     fi
   fi
 
@@ -373,7 +373,7 @@ ensure_ide_launcher() {
     "Development;IDE;TextEditor;" "" "Antigravity"
 }
 
-# --- Resumen y selección de componentes ausentes ----------------------------
+# --- Summary and missing component selection ---------------------------------
 
 print_summary() {
   local line symbol text color
@@ -423,7 +423,7 @@ select_missing() {
   fi
 
   if (( ide_missing && ! ide_supported )); then
-    warn "Antigravity IDE no está instalado y esta arquitectura no está soportada."
+    warn "Antigravity IDE is not installed and this architecture is not supported."
   fi
 
   (( ${#items[@]} > 0 )) || return 0
@@ -438,27 +438,27 @@ select_missing() {
   if (( SKIP_MISSING || ASSUME_YES )) || [ ! -t 0 ]; then
     joined=$(printf '%s, ' "${labels[@]}")
     joined=${joined%, }
-    warn "Componentes no instalados: $joined. Se omiten (usa --install-missing para instalarlos)."
+    warn "Missing components: $joined. Skipping them (use --install-missing to install them)."
     return 0
   fi
 
-  warn "Componentes no instalados:"
+  warn "Missing components:"
   for i in "${!items[@]}"; do
     printf '  %d) %s\n' "$((i + 1))" "${labels[$i]}" >&2
   done
 
   for attempt in 1 2 3; do
-    printf '¿Qué quieres instalar? Números separados por espacios, "todos" o "ninguno" [ninguno]: ' >&2
+    printf 'What do you want to install? Space-separated numbers, "all", or "none" [none]: ' >&2
     if ! read -r choice; then
       return 0
     fi
     choice=${choice,,}
 
     case "$choice" in
-      ''|n|no|ninguno|none)
+      ''|n|no|none)
         return 0
         ;;
-      a|all|t|todos)
+      a|all)
         for i in "${!items[@]}"; do
           set_install_flag "${items[$i]}"
         done
@@ -470,7 +470,7 @@ select_missing() {
     valid=1
     for token in "${tokens[@]}"; do
       if ! [[ $token =~ ^[0-9]+$ ]] || (( token < 1 || token > ${#items[@]} )); then
-        warn "Opción no válida: $token"
+        warn "Invalid option: $token"
         valid=0
         break
       fi
@@ -484,10 +484,10 @@ select_missing() {
     fi
   done
 
-  warn "No se instalará ningún componente ausente."
+  warn "No missing component will be installed."
 }
 
-# --- Argumentos --------------------------------------------------------------
+# --- Arguments ---------------------------------------------------------------
 
 while (($#)); do
   case "$1" in
@@ -502,24 +502,24 @@ while (($#)); do
     --install-cli)        install_cli=1 ;;
     --missing-decided)    MISSING_DECIDED=1 ;;
     -h|--help)            usage; exit 0 ;;
-    *)                    die "Opción desconocida: $1 (usa --help)" ;;
+    *)                    die "Unknown option: $1 (see --help)" ;;
   esac
   shift
 done
 
 if (( INSTALL_MISSING && SKIP_MISSING )); then
-  die "No puedes usar --install-missing y --skip-missing a la vez."
+  die "You cannot use --install-missing and --skip-missing together."
 fi
 
 for cmd in curl jq tar python3 flock sudo; do
-  command -v "$cmd" >/dev/null 2>&1 || die "Falta el comando requerido: $cmd"
+  command -v "$cmd" >/dev/null 2>&1 || die "Missing required command: $cmd"
 done
 
 setup_owner
 
-# --- Detección de componentes ------------------------------------------------
+# --- Component detection ------------------------------------------------------
 
-app_release=$(fetch_app_release) || die "No se pudo consultar el servidor de versiones de Antigravity"
+app_release=$(fetch_app_release) || die "Could not query the Antigravity version server"
 read -r latest exec_id <<<"$app_release"
 
 app_installed=0
@@ -530,7 +530,7 @@ app_available=0
 if [ -x "$INSTALL_DIR/antigravity" ] && [ -f "$INSTALL_DIR/resources/app.asar" ]; then
   app_installed=1
   current=$(asar_version "$INSTALL_DIR/resources/app.asar") \
-    || die "No se pudo leer la versión instalada de Antigravity"
+    || die "Could not read the installed Antigravity version"
   if [ "$latest" != "$current" ] && is_newer "$latest" "$current"; then
     app_available=1
   fi
@@ -594,60 +594,60 @@ else
   cli_missing=1
 fi
 
-# --- Modo comprobación -------------------------------------------------------
+# --- Check mode ---------------------------------------------------------------
 
 if (( CHECK_ONLY )); then
   if (( app_missing )); then
-    printf 'Antigravity — no instalado\n'
+    printf 'Antigravity — not installed\n'
   elif (( app_available )); then
-    printf 'Antigravity %s -> %s disponible\n' "$current" "$latest"
+    printf 'Antigravity %s -> %s available\n' "$current" "$latest"
   else
-    printf 'Antigravity %s — al día\n' "$current"
+    printf 'Antigravity %s — up to date\n' "$current"
   fi
 
   if (( ide_missing )); then
     if (( ! ide_supported )); then
-      printf 'Antigravity IDE — no instalado (arquitectura no soportada)\n'
+      printf 'Antigravity IDE — not installed (unsupported architecture)\n'
     else
-      printf 'Antigravity IDE — no instalado\n'
+      printf 'Antigravity IDE — not installed\n'
     fi
   elif (( ! ide_known )); then
-    printf 'Antigravity IDE — no se pudo comprobar\n'
+    printf 'Antigravity IDE — could not check\n'
   elif (( ide_available )); then
-    printf 'Antigravity IDE %s -> %s disponible\n' "$ide_current" "$ide_latest"
+    printf 'Antigravity IDE %s -> %s available\n' "$ide_current" "$ide_latest"
   elif (( ide_ahead )); then
-    printf 'Antigravity IDE %s — más nueva que el canal oficial (%s); posible versión retirada\n' \
+    printf 'Antigravity IDE %s — newer than the official channel (%s); possibly withdrawn\n' \
       "$ide_current" "$ide_latest"
   else
-    printf 'Antigravity IDE %s — al día\n' "$ide_current"
+    printf 'Antigravity IDE %s — up to date\n' "$ide_current"
   fi
 
   if (( cli_missing )); then
-    printf 'CLI agy — no instalada\n'
+    printf 'agy CLI — not installed\n'
   elif (( ! cli_known )); then
-    printf 'CLI agy — no se pudo comprobar\n'
+    printf 'agy CLI — could not check\n'
   elif (( cli_available )); then
-    printf 'CLI agy %s -> %s disponible\n' "$cli_current" "$cli_latest"
+    printf 'agy CLI %s -> %s available\n' "$cli_current" "$cli_latest"
   else
-    printf 'CLI agy %s — al día\n' "$cli_current"
+    printf 'agy CLI %s — up to date\n' "$cli_current"
   fi
 
   if (( app_missing || ide_missing || cli_missing )); then
-    printf 'Usa --install-missing para instalar los componentes ausentes.\n'
+    printf 'Use --install-missing to install missing components.\n'
   fi
 
   (( app_available || ide_available || cli_available || app_missing || ide_missing || cli_missing )) && exit 10
   exit 0
 fi
 
-# --- Preguntar por componentes ausentes -------------------------------------
+# --- Ask about missing components --------------------------------------------
 
 if (( ! MISSING_DECIDED )); then
   select_missing
   MISSING_DECIDED=1
 fi
 
-# --- Acciones ----------------------------------------------------------------
+# --- Actions -----------------------------------------------------------------
 
 app_action="none"
 if (( app_missing )); then
@@ -663,7 +663,7 @@ if (( ide_missing )); then
   if (( install_ide )) && (( ide_known )); then
     ide_action="install"
   elif (( install_ide )); then
-    warn "No se pudo obtener la URL de descarga del IDE; no se instalará."
+    warn "Could not get the IDE download URL; it will not be installed."
   fi
 elif (( ide_available || FORCE )); then
   ide_action="update"
@@ -678,41 +678,41 @@ elif (( cli_available || FORCE )) || (( cli_installed && ! cli_known )); then
   cli_action="update"
 fi
 
-# --- Nada que hacer ----------------------------------------------------------
+# --- Nothing to do -----------------------------------------------------------
 
 if [ "$app_action" = none ] && [ "$ide_action" = none ] && [ "$cli_action" = none ]; then
   summary=()
 
   if (( app_missing )); then
-    summary+=("!|Antigravity no instalado (omitido)")
+    summary+=("!|Antigravity not installed (skipped)")
   else
-    summary+=("✔|Antigravity $current ya estaba al día")
+    summary+=("✔|Antigravity $current was already up to date")
   fi
 
   if (( ide_missing )); then
-    summary+=("!|Antigravity IDE no instalado (omitido)")
+    summary+=("!|Antigravity IDE not installed (skipped)")
   elif (( ! ide_known )); then
-    summary+=("!|Antigravity IDE (no se pudo comprobar)")
+    summary+=("!|Antigravity IDE (could not check)")
   elif (( ide_ahead )); then
-    summary+=("!|Antigravity IDE $ide_current (canal oficial: $ide_latest; posible versión retirada)")
+    summary+=("!|Antigravity IDE $ide_current (official channel: $ide_latest; possibly withdrawn)")
   else
-    summary+=("✔|Antigravity IDE $ide_current ya estaba al día")
+    summary+=("✔|Antigravity IDE $ide_current was already up to date")
   fi
 
   if (( cli_missing )); then
-    summary+=("!|CLI agy no instalada (omitida)")
+    summary+=("!|agy CLI not installed (skipped)")
   else
-    summary+=("✔|CLI agy $cli_current ya estaba al día")
+    summary+=("✔|agy CLI $cli_current was already up to date")
   fi
 
   if (( CLEAN_BACKUP )); then
     rm -rf -- "$BACKUP_DIR" "$IDE_BACKUP_DIR"
   else
     if [ -e "$BACKUP_DIR" ]; then
-      summary+=("↳|Respaldo Antigravity: $BACKUP_DIR")
+      summary+=("↳|Antigravity backup: $BACKUP_DIR")
     fi
     if [ -e "$IDE_BACKUP_DIR" ]; then
-      summary+=("↳|Respaldo Antigravity IDE: $IDE_BACKUP_DIR")
+      summary+=("↳|Antigravity IDE backup: $IDE_BACKUP_DIR")
     fi
   fi
 
@@ -720,7 +720,7 @@ if [ "$app_action" = none ] && [ "$ide_action" = none ] && [ "$cli_action" = non
   exit 0
 fi
 
-# --- Elevar privilegios solo si hay que tocar /opt ---------------------------
+# --- Elevate only if /opt must be modified -----------------------------------
 
 need_root=0
 if [ "$app_action" != none ] || [ "$ide_action" != none ]; then
@@ -738,50 +738,50 @@ fi
 
 if [ "$(id -u)" -eq 0 ]; then
   { [ -n "${OWNER:-}" ] && [ "$OWNER" != root ] && id "$OWNER" >/dev/null 2>&1; } \
-    || die "Ejecuta el script como tu usuario normal (pedirá sudo), no como root."
+    || die "Run the script as your normal user (it will ask for sudo), not as root."
 fi
 
 if (( need_root )); then
   exec 9>/run/lock/antigravity-update.lock
-  flock -n 9 || die "Ya hay otra actualización en curso"
+  flock -n 9 || die "Another update is already running"
 fi
 
-# --- Confirmar ---------------------------------------------------------------
+# --- Confirm -----------------------------------------------------------------
 
 if (( ! ASSUME_YES )); then
-  [ -t 0 ] || die "No hay terminal interactiva. Usa --yes para automatizar."
+  [ -t 0 ] || die "No interactive terminal. Use --yes for automation."
 
-  printf 'Se va a:\n' >&2
+  printf 'About to:\n' >&2
 
   case "$app_action" in
-    install) printf '  · Instalar Antigravity %s\n' "$latest" >&2 ;;
+    install) printf '  · Install Antigravity %s\n' "$latest" >&2 ;;
     update)
       if [ "$latest" = "$current" ]; then
-        printf '  · Reinstalar Antigravity %s\n' "$latest" >&2
+        printf '  · Reinstall Antigravity %s\n' "$latest" >&2
       else
-        printf '  · Actualizar Antigravity %s -> %s\n' "$current" "$latest" >&2
+        printf '  · Update Antigravity %s -> %s\n' "$current" "$latest" >&2
       fi
       ;;
   esac
 
   case "$ide_action" in
-    install) printf '  · Instalar Antigravity IDE %s\n' "$ide_latest" >&2 ;;
+    install) printf '  · Install Antigravity IDE %s\n' "$ide_latest" >&2 ;;
     update)
       if [ "$ide_latest" = "$ide_current" ]; then
-        printf '  · Reinstalar Antigravity IDE %s\n' "$ide_latest" >&2
+        printf '  · Reinstall Antigravity IDE %s\n' "$ide_latest" >&2
       else
-        printf '  · Actualizar Antigravity IDE %s -> %s\n' "$ide_current" "$ide_latest" >&2
+        printf '  · Update Antigravity IDE %s -> %s\n' "$ide_current" "$ide_latest" >&2
       fi
       ;;
   esac
 
   case "$cli_action" in
-    install) printf '  · Instalar CLI agy\n' >&2 ;;
+    install) printf '  · Install agy CLI\n' >&2 ;;
     update)
       if [ -n "$cli_latest" ] && [ "$cli_latest" != "$cli_current" ]; then
-        printf '  · Actualizar CLI agy %s -> %s\n' "$cli_current" "$cli_latest" >&2
+        printf '  · Update agy CLI %s -> %s\n' "$cli_current" "$cli_latest" >&2
       else
-        printf '  · Actualizar CLI agy\n' >&2
+        printf '  · Update agy CLI\n' >&2
       fi
       ;;
   esac
@@ -793,25 +793,25 @@ if (( ! ASSUME_YES )); then
   if (( ${#missing_skipped[@]} > 0 )); then
     missing_joined=$(printf '%s, ' "${missing_skipped[@]}")
     missing_joined=${missing_joined%, }
-    printf 'No se instalarán: %s\n' "$missing_joined" >&2
+    printf 'Not installing: %s\n' "$missing_joined" >&2
   fi
 
   if { [ "$app_action" != none ] || [ "$ide_action" != none ]; }; then
     if [ -n "$(running_app_pids || true)" ] || [ -n "$(running_ide_pids || true)" ]; then
-      printf 'Las apps abiertas se cerrarán solo tras confirmarlo.\n' >&2
+      printf 'Open apps will only be closed after confirmation.\n' >&2
     fi
   fi
 
-  read -r -p "¿Continuar? [s/N] " answer
-  [[ $answer =~ ^([sSyY]|[sS][iI]|[yY][eE][sS])$ ]] || { log "Cancelado."; exit 1; }
+  read -r -p "Continue? [y/N] " answer
+  [[ $answer =~ ^([yY]|[yY][eE][sS])$ ]] || { log "Cancelled."; exit 1; }
 fi
 
-# --- Directorio de trabajo ---------------------------------------------------
+# --- Work directory ----------------------------------------------------------
 
 work=""
 if [ "$app_action" != none ] || [ "$ide_action" != none ]; then
   work=$(mktemp -d "${TMPDIR:-/tmp}/antigravity-update.XXXXXXXX") \
-    || die "No se pudo crear el directorio temporal"
+    || die "Could not create temporary directory"
   cleanup() { [ -n "${work:-}" ] && [ -d "$work" ] && rm -rf -- "$work"; }
   trap cleanup EXIT
   trap 'exit 130' INT TERM
@@ -826,29 +826,29 @@ if [ "$app_action" != none ]; then
 
   avail_kb=$(df -Pk /tmp | awk 'NR==2 {print $4}')
   (( avail_kb >= 1200000 )) \
-    || die "Espacio insuficiente en /tmp: necesitas ~1,2 GB libres (hay $((avail_kb / 1024)) MB)."
+    || die "Not enough space in /tmp: need ~1.2 GB free (have $((avail_kb / 1024)) MB)."
 
   url="$APP_ARTIFACT_BASE/antigravity-hub/${latest}-${exec_id}/${IDE_PLATFORM}/Antigravity.tar.gz"
-  log "Descargando Antigravity $latest..."
+  log "Downloading Antigravity $latest..."
   curl -fL --retry 3 --retry-delay 3 --connect-timeout 20 \
     -o "$work/app.tar.gz" "$url" \
-    || die "Falló la descarga: $url"
+    || die "Download failed: $url"
 
   mkdir "$work/app"
   tar --no-same-owner -xzf "$work/app.tar.gz" -C "$work/app" \
-    || die "El archivo descargado no es un tar.gz válido"
+    || die "The downloaded file is not a valid tar.gz"
 
   entries=("$work/app"/*)
   (( ${#entries[@]} == 1 )) && [ -d "${entries[0]}" ] \
-    || die "Estructura inesperada dentro del tar.gz de Antigravity"
+    || die "Unexpected structure inside the Antigravity tar.gz"
   src=${entries[0]}
 
   [ -x "$src/antigravity" ] && [ -f "$src/chrome-sandbox" ] && [ -f "$src/resources/app.asar" ] \
-    || die "Al artefacto de Antigravity le faltan archivos esperados"
+    || die "The Antigravity artifact is missing expected files"
   newver=$(asar_version "$src/resources/app.asar") \
-    || die "No se pudo leer la versión del artefacto descargado"
+    || die "Could not read the downloaded artifact version"
   [ "$newver" = "$latest" ] \
-    || die "El artefacto contiene la versión $newver, se esperaba $latest"
+    || die "The artifact contains version $newver, expected $latest"
 
   stop_component "Antigravity Desktop" running_app_pids
 
@@ -856,67 +856,67 @@ if [ "$app_action" != none ]; then
   if [ -e "$INSTALL_DIR" ]; then
     app_had_old=1
     if [ -e "$BACKUP_DIR" ]; then
-      log "Eliminando respaldo anterior ($BACKUP_DIR)"
-      rm -rf -- "$BACKUP_DIR" || die "No se pudo eliminar el respaldo anterior"
+      log "Removing previous backup ($BACKUP_DIR)"
+      rm -rf -- "$BACKUP_DIR" || die "Could not remove the previous backup"
     fi
-    log "Apartando la instalación actual en $BACKUP_DIR"
-    mv -- "$INSTALL_DIR" "$BACKUP_DIR" || die "No se pudo apartar la instalación actual"
+    log "Moving the current installation to $BACKUP_DIR"
+    mv -- "$INSTALL_DIR" "$BACKUP_DIR" || die "Could not move the current installation"
   fi
 
   restore_app_backup() {
     if (( app_had_old )); then
       rm -rf -- "$INSTALL_DIR"
       mv -- "$BACKUP_DIR" "$INSTALL_DIR" \
-        || die "No se pudo revertir. Restaura manualmente: mv $BACKUP_DIR $INSTALL_DIR"
+        || die "Could not roll back. Restore manually: mv $BACKUP_DIR $INSTALL_DIR"
     else
       rm -rf -- "$INSTALL_DIR"
     fi
   }
 
-  log "Instalando Antigravity en $INSTALL_DIR"
+  log "Installing Antigravity into $INSTALL_DIR"
   if ! mv -- "$src" "$INSTALL_DIR"; then
     restore_app_backup
-    die "No se pudo colocar la nueva versión; se restauró la anterior"
+    die "Could not place the new version; the previous one was restored"
   fi
 
   chown -R -- "$OWNER:$OWNER_GROUP" "$INSTALL_DIR" || {
-    warn "No se pudo ajustar el propietario; revirtiendo."
+    warn "Could not set ownership; rolling back."
     restore_app_backup
-    die "Instalación de Antigravity revertida."
+    die "Antigravity installation rolled back."
   }
   chown root:root -- "$INSTALL_DIR/chrome-sandbox" || {
-    warn "No se pudo ajustar chrome-sandbox; revirtiendo."
+    warn "Could not adjust chrome-sandbox; rolling back."
     restore_app_backup
-    die "Instalación de Antigravity revertida."
+    die "Antigravity installation rolled back."
   }
   chmod 4755 -- "$INSTALL_DIR/chrome-sandbox" || {
-    warn "No se pudo ajustar el modo de chrome-sandbox; revirtiendo."
+    warn "Could not set the chrome-sandbox mode; rolling back."
     restore_app_backup
-    die "Instalación de Antigravity revertida."
+    die "Antigravity installation rolled back."
   }
 
   got=$(asar_version "$INSTALL_DIR/resources/app.asar" 2>/dev/null || true)
   perms=$(stat -c '%U:%G %a' "$INSTALL_DIR/chrome-sandbox" 2>/dev/null || true)
 
   if [ "$got" != "$latest" ] || [ "$perms" != "root:root 4755" ] || [ ! -x "$INSTALL_DIR/antigravity" ]; then
-    warn "Verificación fallida (versión=$got, sandbox=$perms). Revirtiendo..."
+    warn "Verification failed (version=$got, sandbox=$perms). Rolling back..."
     restore_app_backup
-    die "Instalación de Antigravity revertida."
+    die "Antigravity installation rolled back."
   fi
 
   ensure_hub_launcher
 
   if [ "$app_action" = install ]; then
-    app_state="Antigravity $latest instalado"
+    app_state="Antigravity $latest installed"
   else
-    app_state="Antigravity $latest actualizado"
+    app_state="Antigravity $latest updated"
   fi
 else
   if (( app_missing )); then
-    app_state="Antigravity no instalado (omitido)"
+    app_state="Antigravity not installed (skipped)"
     app_symbol="!"
   else
-    app_state="Antigravity $current sin cambios"
+    app_state="Antigravity $current unchanged"
   fi
 fi
 
@@ -929,30 +929,30 @@ if [ "$ide_action" != none ]; then
 
   avail_kb=$(df -Pk /tmp | awk 'NR==2 {print $4}')
   (( avail_kb >= 2000000 )) \
-    || die "Espacio insuficiente en /tmp: necesitas ~2 GB libres para el IDE (hay $((avail_kb / 1024)) MB)."
+    || die "Not enough space in /tmp: need ~2 GB free for the IDE (have $((avail_kb / 1024)) MB)."
 
-  log "Descargando Antigravity IDE $ide_latest..."
+  log "Downloading Antigravity IDE $ide_latest..."
   curl -fL --retry 3 --retry-delay 3 --connect-timeout 20 \
     -o "$work/ide.tar.gz" "$ide_url" \
-    || die "Falló la descarga: $ide_url"
+    || die "Download failed: $ide_url"
 
   mkdir "$work/ide"
   tar --no-same-owner -xzf "$work/ide.tar.gz" -C "$work/ide" \
-    || die "El archivo del IDE no es un tar.gz válido"
+    || die "The IDE file is not a valid tar.gz"
 
   entries=("$work/ide"/*)
   (( ${#entries[@]} == 1 )) && [ -d "${entries[0]}" ] \
-    || die "Estructura inesperada dentro del tar.gz del IDE"
+    || die "Unexpected structure inside the IDE tar.gz"
   ide_src=${entries[0]}
 
   [ -x "$ide_src/antigravity-ide" ] && [ -f "$ide_src/chrome-sandbox" ] \
     && [ -f "$ide_src/resources/app/product.json" ] \
-    || die "Al artefacto del IDE le faltan archivos esperados"
+    || die "The IDE artifact is missing expected files"
 
   newide=$(ide_version "$ide_src/resources/app/product.json") \
-    || die "No se pudo leer la versión del artefacto del IDE"
+    || die "Could not read the IDE artifact version"
   [ "$newide" = "$ide_latest" ] \
-    || die "El artefacto del IDE contiene la versión $newide, se esperaba $ide_latest"
+    || die "The IDE artifact contains version $newide, expected $ide_latest"
 
   stop_component "Antigravity IDE" running_ide_pids
 
@@ -960,43 +960,43 @@ if [ "$ide_action" != none ]; then
   if [ -e "$IDE_DIR" ]; then
     ide_had_old=1
     if [ -e "$IDE_BACKUP_DIR" ]; then
-      log "Eliminando respaldo anterior ($IDE_BACKUP_DIR)"
-      rm -rf -- "$IDE_BACKUP_DIR" || die "No se pudo eliminar el respaldo anterior del IDE"
+      log "Removing previous backup ($IDE_BACKUP_DIR)"
+      rm -rf -- "$IDE_BACKUP_DIR" || die "Could not remove the previous IDE backup"
     fi
-    log "Apartando la instalación actual del IDE en $IDE_BACKUP_DIR"
-    mv -- "$IDE_DIR" "$IDE_BACKUP_DIR" || die "No se pudo apartar la instalación actual del IDE"
+    log "Moving the current IDE installation to $IDE_BACKUP_DIR"
+    mv -- "$IDE_DIR" "$IDE_BACKUP_DIR" || die "Could not move the current IDE installation"
   fi
 
   restore_ide_backup() {
     if (( ide_had_old )); then
       rm -rf -- "$IDE_DIR"
       mv -- "$IDE_BACKUP_DIR" "$IDE_DIR" \
-        || die "No se pudo revertir el IDE. Restaura manualmente: mv $IDE_BACKUP_DIR $IDE_DIR"
+        || die "Could not roll back the IDE. Restore manually: mv $IDE_BACKUP_DIR $IDE_DIR"
     else
       rm -rf -- "$IDE_DIR"
     fi
   }
 
-  log "Instalando Antigravity IDE en $IDE_DIR"
+  log "Installing Antigravity IDE into $IDE_DIR"
   if ! mv -- "$ide_src" "$IDE_DIR"; then
     restore_ide_backup
-    die "No se pudo colocar la nueva versión del IDE; se restauró la anterior"
+    die "Could not place the new IDE version; the previous one was restored"
   fi
 
   chown -R -- "$OWNER:$OWNER_GROUP" "$IDE_DIR" || {
-    warn "No se pudo ajustar el propietario del IDE; revirtiendo."
+    warn "Could not set IDE ownership; rolling back."
     restore_ide_backup
-    die "Instalación del IDE revertida."
+    die "IDE installation rolled back."
   }
   chown root:root -- "$IDE_DIR/chrome-sandbox" || {
-    warn "No se pudo ajustar chrome-sandbox del IDE; revirtiendo."
+    warn "Could not adjust the IDE chrome-sandbox; rolling back."
     restore_ide_backup
-    die "Instalación del IDE revertida."
+    die "IDE installation rolled back."
   }
   chmod 4755 -- "$IDE_DIR/chrome-sandbox" || {
-    warn "No se pudo ajustar el modo de chrome-sandbox del IDE; revirtiendo."
+    warn "Could not set the IDE chrome-sandbox mode; rolling back."
     restore_ide_backup
-    die "Instalación del IDE revertida."
+    die "IDE installation rolled back."
   }
 
   got_ide=$(ide_version "$IDE_DIR/resources/app/product.json" 2>/dev/null || true)
@@ -1004,30 +1004,30 @@ if [ "$ide_action" != none ]; then
 
   if [ "$got_ide" != "$ide_latest" ] || [ "$perms_ide" != "root:root 4755" ] \
       || [ ! -x "$IDE_DIR/antigravity-ide" ]; then
-    warn "Verificación del IDE fallida (versión=$got_ide, sandbox=$perms_ide). Revirtiendo..."
+    warn "IDE verification failed (version=$got_ide, sandbox=$perms_ide). Rolling back..."
     restore_ide_backup
-    die "Instalación del IDE revertida."
+    die "IDE installation rolled back."
   fi
 
   ensure_ide_launcher
 
   if [ "$ide_action" = install ]; then
-    ide_state="Antigravity IDE $ide_latest instalado"
+    ide_state="Antigravity IDE $ide_latest installed"
   else
-    ide_state="Antigravity IDE $ide_latest actualizado"
+    ide_state="Antigravity IDE $ide_latest updated"
   fi
 else
   if (( ide_missing )); then
-    ide_state="Antigravity IDE no instalado (omitido)"
+    ide_state="Antigravity IDE not installed (skipped)"
     ide_symbol="!"
   elif (( ! ide_known )); then
-    ide_state="Antigravity IDE (no se pudo comprobar)"
+    ide_state="Antigravity IDE (could not check)"
     ide_symbol="!"
   elif (( ide_ahead )); then
-    ide_state="Antigravity IDE $ide_current (canal oficial: $ide_latest; posible versión retirada)"
+    ide_state="Antigravity IDE $ide_current (official channel: $ide_latest; possibly withdrawn)"
     ide_symbol="!"
   else
-    ide_state="Antigravity IDE $ide_current sin cambios"
+    ide_state="Antigravity IDE $ide_current unchanged"
   fi
 fi
 
@@ -1037,27 +1037,27 @@ cli_state=""
 cli_symbol="✔"
 
 if [ "$cli_action" = install ]; then
-  log "Instalando CLI agy..."
+  log "Installing agy CLI..."
   if run_cli_installer; then
     setup_owner
     after=$(agy_version || true)
     if [ -n "$after" ]; then
-      cli_state="CLI agy $after instalada"
+      cli_state="agy CLI $after installed"
     else
-      cli_state="CLI agy: no se pudo instalar"
+      cli_state="agy CLI: could not install"
       cli_symbol="!"
-      warn "La CLI se instaló pero no se pudo leer su versión."
+      warn "The CLI was installed but its version could not be read."
     fi
   else
-    cli_state="CLI agy: falló la instalación"
+    cli_state="agy CLI: installation failed"
     cli_symbol="!"
-    warn "No se pudo instalar la CLI."
+    warn "Could not install the CLI."
   fi
 elif [ "$cli_action" = update ]; then
   if [ -n "$cli_current" ]; then
-    log "Actualizando CLI agy (actual: $cli_current)..."
+    log "Updating agy CLI (current: $cli_current)..."
   else
-    log "Actualizando CLI agy..."
+    log "Updating agy CLI..."
   fi
 
   cli_ok=1
@@ -1065,32 +1065,32 @@ elif [ "$cli_action" = update ]; then
   after=$(agy_version || true)
 
   if [ -z "$after" ]; then
-    cli_state="CLI agy: no se pudo comprobar la versión"
+    cli_state="agy CLI: could not check the version"
     cli_symbol="!"
   elif [ -n "$cli_current" ] && [ "$after" != "$cli_current" ]; then
     cli_state="CLI agy $cli_current → $after"
   elif [ -n "$cli_latest" ] && [ "$after" != "$cli_latest" ]; then
-    cli_state="CLI agy $after (pendiente: $cli_latest)"
+    cli_state="agy CLI $after (pending: $cli_latest)"
     cli_symbol="!"
   else
-    cli_state="CLI agy $after ya estaba al día"
+    cli_state="agy CLI $after was already up to date"
   fi
 
   if (( ! cli_ok )); then
     cli_symbol="!"
     if [ -n "$after" ]; then
-      cli_state="CLI agy $after (revisa 'agy update')"
+      cli_state="agy CLI $after (run 'agy update')"
     fi
-    warn "La actualización de la CLI no terminó correctamente."
+    warn "The CLI update did not finish correctly."
   fi
 elif (( cli_missing )); then
-  cli_state="CLI agy no instalada (omitida)"
+  cli_state="agy CLI not installed (skipped)"
   cli_symbol="!"
 else
-  cli_state="CLI agy $cli_current sin cambios"
+  cli_state="agy CLI $cli_current unchanged"
 fi
 
-# --- Resumen -----------------------------------------------------------------
+# --- Summary -----------------------------------------------------------------
 
 summary=("$app_symbol|$app_state")
 
@@ -1106,10 +1106,10 @@ if (( CLEAN_BACKUP )); then
   rm -rf -- "$BACKUP_DIR" "$IDE_BACKUP_DIR"
 else
   if [ -e "$BACKUP_DIR" ]; then
-    summary+=("↳|Respaldo Antigravity: $BACKUP_DIR")
+    summary+=("↳|Antigravity backup: $BACKUP_DIR")
   fi
   if [ -e "$IDE_BACKUP_DIR" ]; then
-    summary+=("↳|Respaldo Antigravity IDE: $IDE_BACKUP_DIR")
+    summary+=("↳|Antigravity IDE backup: $IDE_BACKUP_DIR")
   fi
 fi
 

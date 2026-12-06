@@ -1,27 +1,27 @@
 # antigravity-update
 
-Script de Linux para mantener actualizados **Antigravity Desktop**, **Antigravity IDE** y la **CLI `agy`** desde sus canales oficiales. Si algún componente no está instalado, avisa y ofrece instalarlo.
+Linux script to keep **Antigravity Desktop**, **Antigravity IDE**, and the **`agy` CLI** up to date from their official channels. If a component is missing, it warns and offers to install it.
 
-> Proyecto no oficial. No está afiliado a Google.
+> Unofficial project. Not affiliated with Google.
 
-## Características
+## Features
 
-- Actualiza Antigravity Desktop, Antigravity IDE y la CLI `agy`.
-- Detecta componentes ausentes y pregunta cuáles quieres instalar.
-- Descarga los artefactos oficiales, los valida y sustituye la instalación de forma atómica.
-- Pide confirmación antes de cerrar las apps y avisa si puede haber un agente o tarea en curso.
-- Conserva un único respaldo de cada app y revierte automáticamente si falla la verificación.
-- No deja archivos temporales ni descargas sueltas.
-- No degrada una versión instalada más nueva que la publicada.
-- `--check` para comprobar sin modificar nada.
+- Updates Antigravity Desktop, Antigravity IDE, and the `agy` CLI.
+- Detects missing components and asks which ones to install.
+- Downloads official artifacts, validates them, and replaces the installation atomically.
+- Asks for confirmation before closing apps and warns when an agent or task may be running.
+- Keeps one backup per app and rolls back automatically if verification fails.
+- Leaves no temporary files or stray downloads.
+- Never downgrades an installed version that is newer than the published one.
+- `--check` to inspect everything without changing anything.
 
-## Requisitos
+## Requirements
 
-- Linux x86_64 o ARM64.
-- `bash`, `curl`, `jq`, `tar`, `python3`, `flock` y `sudo`.
-- Acceso a `antigravity.google`, `storage.googleapis.com`, `edgedl.me.gvt1.com` y los servicios de actualización `*.run.app`.
+- Linux x86_64 or ARM64.
+- `bash`, `curl`, `jq`, `tar`, `python3`, `flock`, and `sudo`.
+- Network access to `antigravity.google`, `storage.googleapis.com`, `edgedl.me.gvt1.com`, and the `*.run.app` update services.
 
-## Instalación
+## Installation
 
 ```bash
 git clone https://github.com/karkori/antigravity-update.git
@@ -29,81 +29,81 @@ cd antigravity-update
 install -m 755 antigravity-update ~/.local/bin/antigravity-update
 ```
 
-Asegúrate de que `~/.local/bin` está en tu `PATH`.
+Make sure `~/.local/bin` is in your `PATH`.
 
-## Uso
+## Usage
 
 ```bash
-# Comprobar actualizaciones y componentes ausentes
+# Check for updates and missing components
 antigravity-update --check
 
-# Actualizar de forma interactiva
+# Update interactively
 antigravity-update
 
-# Instalar lo que falte y actualizar el resto sin preguntar
+# Install anything missing and update the rest without asking
 antigravity-update --install-missing --yes
 
-# Actualizar solo lo instalado, sin preguntar
+# Update only what is installed, without asking
 antigravity-update --skip-missing --yes
 ```
 
-### Opciones
+### Options
 
-| Opción | Descripción |
+| Option | Description |
 |---|---|
-| `-c`, `--check` | Solo comprueba. Sale con código `10` si hay algo que actualizar o instalar. |
-| `-i`, `--install-missing` | Instala los componentes ausentes sin preguntar. |
-| `--skip-missing` | Omite los componentes ausentes sin preguntar. |
-| `-y`, `--yes` | No pide confirmación. Si faltan componentes, los omite salvo que uses `--install-missing`. |
-| `-f`, `--force` | Reinstala las apps y fuerza la comprobación de `agy`. |
-| `--clean` | Borra los respaldos al terminar. |
-| `-h`, `--help` | Muestra la ayuda. |
+| `-c`, `--check` | Check only. Exits with code `10` if there is anything to update or install. |
+| `-i`, `--install-missing` | Install missing components without asking. |
+| `--skip-missing` | Skip missing components without asking. |
+| `-y`, `--yes` | Do not ask for confirmation. Missing components are skipped unless `--install-missing` is also used. |
+| `-f`, `--force` | Reinstall the apps and force the `agy` check. |
+| `--clean` | Remove backups when done. |
+| `-h`, `--help` | Show help. |
 
-Cuando falta más de un componente, el modo interactivo muestra un menú como este:
+When more than one component is missing, interactive mode shows a menu like this:
 
 ```text
-Componentes no instalados:
+Missing components:
   1) Antigravity Desktop
   2) Antigravity IDE
-  3) CLI agy
-¿Qué quieres instalar? Números separados por espacios, "todos" o "ninguno" [ninguno]:
+  3) agy CLI
+What do you want to install? Space-separated numbers, "all", or "none" [none]:
 ```
 
-## Qué hace
+## What it does
 
-1. Consulta los feeds oficiales de versión de cada componente.
-2. Compara la versión publicada con la instalada.
-3. Si falta algo, avisa y pregunta si quieres instalarlo.
-4. Descarga el artefacto en un directorio temporal y valida su contenido y versión.
-5. Pide confirmación antes de cerrar las aplicaciones que estén abiertas.
-6. Instala o actualiza, ajusta propietario y permisos, y crea lanzadores e iconos si faltan.
-7. Verifica el resultado; si algo falla, restaura la versión anterior.
-8. Elimina los temporales y muestra un resumen.
+1. Queries the official version feeds for each component.
+2. Compares the published version with the installed one.
+3. If something is missing, warns and asks whether to install it.
+4. Downloads the artifact into a temporary directory and validates its contents and version.
+5. Asks for confirmation before closing any running applications.
+6. Installs or updates, fixes ownership and permissions, and creates launchers and icons if needed.
+7. Verifies the result; if anything fails, restores the previous version.
+8. Removes temporary files and prints a summary.
 
-## Rutas
+## Paths
 
-| Componente | Instalación | Respaldo |
+| Component | Installation | Backup |
 |---|---|---|
 | Antigravity Desktop | `/opt/Antigravity` | `/opt/Antigravity.bak` |
 | Antigravity IDE | `/opt/AntigravityIDE` | `/opt/AntigravityIDE.bak` |
-| CLI `agy` | `~/.local/bin/agy` o `~/.gemini/bin/agy` | — |
+| `agy` CLI | `~/.local/bin/agy` or `~/.gemini/bin/agy` | — |
 
-El script prefiere `~/.local/bin/agy` (la copia del `PATH`) y, si no existe, usa la que gestiona Antigravity en `~/.gemini/bin/agy`.
+The script prefers `~/.local/bin/agy` (the copy in `PATH`) and falls back to the one managed by Antigravity in `~/.gemini/bin/agy`.
 
-## Notas
+## Notes
 
-- El IDE se actualiza desde su feed en vivo, no desde el HTML estático de la página de descargas.
-- Si la versión instalada del IDE es más nueva que la publicada, el script no la degrada; solo lo indica.
-- Las apps se cierran únicamente después de confirmarlo, salvo que uses `--yes`.
-- El script modifica rutas en `/opt`, por lo que las instalaciones y actualizaciones de las apps piden `sudo`.
+- The IDE is updated from its live update feed, not from the static HTML on the download page.
+- If the installed IDE version is newer than the published one, the script does not downgrade it; it only reports it.
+- Apps are closed only after confirmation unless `--yes` is used.
+- The script modifies paths under `/opt`, so installing and updating the apps requires `sudo`.
 
-## Solución de problemas
+## Troubleshooting
 
-- **`Falta el comando requerido`**: instala el paquete correspondiente (`jq`, `curl`, `python3`, etc.).
-- **No detecta un componente**: revisa que esté en la ruta esperada (`/opt/Antigravity`, `/opt/AntigravityIDE` o `~/.local/bin/agy`).
-- **El IDE muestra “Update Available”**: ejecuta `antigravity-update --check`. Puede que el canal en vivo ofrezca una versión anterior a la tuya.
-- **Error con `chrome-sandbox`**: el script lo deja en `root:root` y modo `4755`; comprueba que `/opt` no esté en un sistema de archivos `nosuid`.
+- **`Missing required command`**: install the corresponding package (`jq`, `curl`, `python3`, etc.).
+- **A component is not detected**: check that it is installed in the expected path (`/opt/Antigravity`, `/opt/AntigravityIDE`, or `~/.local/bin/agy`).
+- **The IDE shows “Update Available”**: run `antigravity-update --check`. The live channel may be offering a version older than yours.
+- **`chrome-sandbox` error**: the script sets it to `root:root` mode `4755`; make sure `/opt` is not on a `nosuid` filesystem.
 
-## Descargo de responsabilidad
+## Disclaimer
 
-Uso bajo tu responsabilidad. El script mueve instalaciones en `/opt` y puede cerrar aplicaciones abiertas.
+Use at your own risk. The script moves installations under `/opt` and may close running applications.
