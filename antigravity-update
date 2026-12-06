@@ -254,7 +254,7 @@ stop_component() {
     [ -t 0 ] || die "$name is open and there is no interactive terminal. Close it or use --yes."
     printf '\n%s%s is open.%s\n' "$C_YELLOW" "$name" "$C_RESET" >&2
     printf 'If an agent or task is running, it will be interrupted.\n' >&2
-    read -r -p "Close $name to continue? [y/N] " answer
+    read -r -p "Close $name to continue? [y/N] (default: No) " answer
     [[ $answer =~ ^([yY]|[yY][eE][sS])$ ]] \
       || { log "Cancelled: $name is still open and nothing was changed."; exit 1; }
   else
@@ -802,7 +802,7 @@ if (( ! ASSUME_YES )); then
     fi
   fi
 
-  read -r -p "Continue? [y/N] " answer
+  read -r -p "Continue? [y/N] (default: No) " answer
   [[ $answer =~ ^([yY]|[yY][eE][sS])$ ]] || { log "Cancelled."; exit 1; }
 fi
 
