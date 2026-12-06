@@ -31,6 +31,19 @@ install -m 755 antigravity-update ~/.local/bin/antigravity-update
 
 Make sure `~/.local/bin` is in your `PATH`.
 
+### Quick install without cloning (optional)
+
+If you prefer not to clone the repository, download the script from its secret gist:
+
+```bash
+mkdir -p ~/.local/bin
+curl -fsSL https://gist.githubusercontent.com/karkori/ec5683bef1c182cda24288ffc564bdd5/raw/antigravity-update -o ~/.local/bin/antigravity-update
+chmod +x ~/.local/bin/antigravity-update
+antigravity-update --check
+```
+
+The gist is unlisted, but anyone with the link can download it. The repository remains the canonical, versioned source.
+
 ## Usage
 
 ```bash
