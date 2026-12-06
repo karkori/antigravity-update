@@ -23,6 +23,8 @@ Linux script to keep **Antigravity Desktop**, **Antigravity IDE**, and the **`ag
 
 ## Installation
 
+### Clone (recommended for updates)
+
 ```bash
 git clone https://github.com/karkori/antigravity-update.git
 cd antigravity-update
@@ -31,9 +33,22 @@ install -m 755 antigravity-update ~/.local/bin/antigravity-update
 
 Make sure `~/.local/bin` is in your `PATH`.
 
-### Quick install without cloning (optional)
+### Quick install without cloning
 
-If you prefer not to clone the repository, download the script from its secret gist:
+The repository is public, so you can download the script directly:
+
+```bash
+mkdir -p ~/.local/bin
+curl -fsSL https://raw.githubusercontent.com/karkori/antigravity-update/main/antigravity-update -o ~/.local/bin/antigravity-update
+chmod +x ~/.local/bin/antigravity-update
+antigravity-update --check
+```
+
+This URL tracks the `main` branch. For a pinned version, use a tag or commit hash instead of `main`.
+
+### Alternative: unlisted gist
+
+A mirrored copy is also available as an unlisted gist:
 
 ```bash
 mkdir -p ~/.local/bin
